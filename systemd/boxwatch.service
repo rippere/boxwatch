@@ -1,0 +1,22 @@
+# Example user unit. Install with:
+#   install -Dm644 systemd/boxwatch.service ~/.config/systemd/user/boxwatch.service
+#   systemctl --user daemon-reload && systemctl --user enable --now boxwatch
+[Unit]
+Description=boxwatch: crash black box, VRAM guard and game guard
+Documentation=https://github.com/rippere/boxwatch
+
+[Service]
+ExecStart=%h/.local/bin/boxwatch watch
+# Reads ~/.config/boxwatch/config.toml; point elsewhere with BOXWATCH_CONFIG.
+# Modules that act for real. Empty = shadow (log "would ..." only). Cut over one at a time
+# from a drop-in (see README) rather than editing this file. Overrides `live` in the config.
+Environment=BOXWATCH_LIVE=
+# The binary is built with panic=abort: any panic kills the whole process and systemd
+# brings it back clean, instead of leaving a daemon running with one dead thread.
+Restart=always
+RestartSec=5
+# Shutdown waits at most 10 s for the current guard tick, then thaws frozen processes.
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

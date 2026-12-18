@@ -1,0 +1,114 @@
+# boxwatch configuration.
+#
+# Location (first match wins):
+#   boxwatch --config PATH ...
+#   $BOXWATCH_CONFIG
+#   $XDG_CONFIG_HOME/boxwatch/config.toml   (default: ~/.config/boxwatch/config.toml)
+#
+# Every key is optional; the values below are the built-in defaults, so this file as shipped
+# behaves exactly like having no file at all. Unknown keys are rejected at startup.
+# Paths may start with "~/" for your home directory. An empty path means "use the default"
+# or, where noted, "feature off".
+
+# Modules that act for real. Anything not listed runs in shadow mode: it makes the same
+# decisions and logs them as "would ..." to <state_dir>/decisions.log, but never stops a
+# unit, signals or kills a process, or sends a notification.
+# Any of "blackbox", "vram", "game", or "all".
+# The BOXWATCH_LIVE environment variable (comma-separated) overrides this list, which is
+# handy for cutting modules over one at a time from a systemd drop-in.
+live = []
+
+# boxwatch's own state: decisions.log and the "services paused by boxwatch" marker.
+# Default: $XDG_STATE_HOME/boxwatch (~/.local/state/boxwatch).
+state_dir = ""
+
+[gpu]
+# PCI bus id (as NVML reports it, e.g. "00000000:01:00.0") of the GPU the VRAM guard
+# watches. Find it with `boxwatch status` or `nvidia-smi --query-gpu=index,pci.bus_id
+# --format=csv`. Empty = GPU index 0. The black box always records every GPU.
+bus_id = ""
+
+[blackbox]
+# Directory for the daily <YYYY-MM-DD>.log files (one fsynced line per interval).
+# Put it on a different disk from root if you can: a crash that takes out the root NVMe
+# then still leaves a record. Default: <state_dir>/blackbox.
+dir = ""
+# Where the black box writes while it is NOT live, so it can run beside an older logger
+# and be compared line for line. Default: <dir>/boxwatch-shadow.
+shadow_dir = ""
+# Only write while this path is a mount point, so an unmounted external drive never
+# fills the bare mountpoint on root. Empty = always write.
+require_mount = ""
+interval_secs = 5
+
+[vram]
+# Alert when free memory on the watched GPU drops below these (MiB). Strictly less-than.
+# Each level change alerts once (WARN, CRIT, RECOVERED), not every poll.
+warn_mib = 1200
+crit_mib = 600
+# How often to check: idle vs while a game is running (seconds).
+poll_idle_secs = 30
+poll_game_secs = 5
+# At CRIT, SIGTERM "orphans": GPU clients holding at least orphan_min_mib whose binary was
+# deleted from disk (a package upgraded underneath a still-running process).
+auto_reap = true
+orphan_min_mib = 100
+# Process names (comm) never reaped, whatever they hold.
+protected = ["Hyprland", "Xorg", "Xwayland", "gnome-shell", "kwin_wayland", "sway", "systemd", "gdm", "sddm"]
+
+[game]
+poll_secs = 5
+# After the last game exits, wait this long before resuming (a relaunch inside the window
+# keeps everything paused).
+grace_secs = 15
+# One word: auto (default; also used when the file is missing), on, off or hybrid.
+# Written by `boxwatch game <mode>`. Default: <state_dir>/mode.
+mode_file = ""
+# Also treat an active Feral GameMode session (`gamemoded -s`) as a running game.
+gamemode = true
+# User-scope systemd units to stop while a game runs and start again afterwards.
+user_units = []
+# Optional argv of a command that prints one unit name per line (".service" is added when
+# missing). Re-run at every pause; when it fails or prints nothing, user_units is used.
+# Example: ["~/bin/list-indexers", "units"]
+user_units_command = []
+# System-scope units to stop while a game runs ("auto" and "on" modes). In "hybrid" mode
+# they stay up (and are started if something else stopped them). Stopping system units
+# from a user service needs a polkit rule allowing it.
+system_units = []
+
+# Game detection rules. Defining any [[game.detect]] replaces this default list.
+# A rule matches a process when argv[0]'s basename is one of `programs` (if given) and,
+# after the first occurrence of `after` in the full command line (or anywhere when `after`
+# is empty), one of the `any` strings appears (if given).
+[[game.detect]]
+name = "steam"
+programs = ["reaper"]
+after = "reaper"
+any = ["SteamLaunch AppId="]
+
+[[game.detect]]
+name = "minecraft"
+programs = ["java", "javaw"]
+after = "java"
+any = ["org.prismlauncher.EntryPoint", "org.multimc.EntryPoint", "net.minecraft.client.main.Main"]
+
+[game.wallpaper]
+# An executable run as `<command> pause` / `<command> resume` to stop an animated
+# wallpaper during games. Empty = feature off.
+command = ""
+# The wallpaper player's process name; pause only while it runs.
+process = "mpvpaper"
+# File that exists while the wallpaper is paused; resume only if it is present.
+paused_marker = ""
+
+[game.freeze]
+# SIGSTOP processes whose command line contains this string during a game, and SIGCONT
+# them afterwards (and on shutdown, so nothing is left frozen). Useful for long CPU/GPU
+# batch jobs you want to pause rather than kill. Empty = feature off.
+cmdline_contains = ""
+# Run once (detached) after a game, e.g. to process work queued while paused.
+resume_command = ""
+# Before running resume_command, wait up to 3 minutes for this plain http:// URL to answer
+# 2xx (for example a local inference server's health endpoint). Empty = run immediately.
+resume_wait_url = ""

@@ -1,0 +1,25 @@
+[package]
+name = "boxwatch"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "One small Linux daemon for a GPU workstation: crash black box, VRAM guard and game guard"
+license = "MIT"
+authors = ["Benjamin Rippere"]
+readme = "README.md"
+keywords = ["nvml", "gpu", "daemon", "systemd", "linux"]
+categories = ["command-line-utilities", "hardware-support"]
+publish = false
+
+[dependencies]
+libc = "0.2"
+nvml-wrapper = "0.10"
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
+
+[profile.release]
+# A panic anywhere kills the process so systemd (Restart=always) brings it back clean,
+# instead of leaving a daemon with one dead thread.
+panic = "abort"
+lto = "thin"
+strip = true
