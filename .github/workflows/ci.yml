@@ -1,0 +1,41 @@
+# Caller template. scripts/rollout.sh copies this to <repo>/.github/workflows/ci.yml,
+# swaps the pinned SHA, and drops the jobs the repo doesn't need.
+# The `gate` job is the ONE required status check in rulesets/main-baseline.json,
+# so every repo is protected by the same rule no matter which jobs it runs.
+name: ci
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+
+  rust:
+    uses: rippere/.github/.github/workflows/rust-ci.yml@a93acbaaf2d165069f7186afb7041a0b682ee441 # v1
+    with:
+      working-directory: "."
+
+  security:
+    uses: rippere/.github/.github/workflows/security.yml@a93acbaaf2d165069f7186afb7041a0b682ee441 # v1
+
+  gate:
+    name: gate
+    if: always()
+    needs: [rust, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All required jobs green
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do case "$r" in success|skipped) ;; *) exit 1;; esac; done
